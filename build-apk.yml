@@ -1,0 +1,59 @@
+name: Build Mirqab APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mirqab.zip"
+      - "www/**"
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack mirqab.zip when present
+        shell: bash
+        run: |
+          if [ -f mirqab.zip ]; then
+            echo "Found mirqab.zip, unpacking it over the repository root"
+            unzip -o mirqab.zip -d .
+          fi
+          test -f android/settings.gradle
+          test -f www/index.html
+          ls -la
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          gradle -p android assembleDebug --stacktrace
+          cp android/app/build/outputs/apk/debug/app-debug.apk mirqab-debug.apk
+          ls -lh mirqab-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirqab-apk
+          path: mirqab-debug.apk
+          if-no-files-found: error
